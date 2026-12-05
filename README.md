@@ -1,208 +1,177 @@
-# FAIRagro / DFFP provenance-aware scientific extraction pipeline
+# DFFP Application Matrix (DFFP-AM)
 
-This project integrates the two workflows into one scientific pipeline:
+**Transforming scientific documentation into structured, provenance-aware, and machine-actionable data-quality knowledge.**
 
-1. **Scientific PDF ingestion / source-fidelity audit** using Docling with the original PDF as the canonical source.
-2. **Selective structured multimodal recovery** of tables, formulas and scientifically valuable figures when the Docling representation is weak.
-3. **Provenance-aware source bundling** that keeps authored scientific evidence separate from machine representations/transcriptions.
-4. **Structured FAIRagro / DFFP extraction** through the OpenAI Responses API using a strict Pydantic-derived JSON schema.
-5. **Deterministic semantic checks** for high-risk mistakes, quantitative-table completeness, structured-value conflicts, and resource-identifier mismatches.
-6. **JSON / manifest / validation / multi-sheet Excel / HTML exports** and a Streamlit extraction UI.
-7. **LLM-free human review and publication workflow** with immutable machine baselines, stable review IDs, auditable decisions, reviewed-matrix derivation, and a deterministic publication gate.
+Developed at the **Julius Kühn Institute (JKI), Federal Research Centre for Cultivated Plants, Germany**, within **FAIRagro — Task Area 3, Measure 3.3: Measures and Application-Data-Matrix for Data Quality and Fitness-for-Use**.
+
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.22236818.svg)](https://doi.org/10.5281/zenodo.22236818)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Release](https://img.shields.io/badge/release-v1.2.0-blue)](https://doi.org/10.5281/zenodo.22236818)
+
+[FAIRagro](https://fairagro.net/en/) · [Data Quality Services](https://fairagro.net/en/services/data-quality-services/) · [JKI](https://www.julius-kuehn.de/en/) · [Archived release](https://doi.org/10.5281/zenodo.22236818)
+
+## Project affiliation and repository status
+
+DFFP-AM is developed and maintained within the FAIRagro research activities at JKI. The primary development repository is hosted privately within the [FAIRagro GitHub organization](https://github.com/fairagro). The [public release repository](https://github.com/MahdiHedayatMahmoudi/dffp-application-matrix) serves as a distribution mirror for approved open-source releases, documentation and long-term archiving through Zenodo. The public mirror is not the primary development repository and may not contain the latest internal changes.
+
+## Contents
+
+- [Background and motivation](#background-and-motivation)
+- [What is the DFFP Application Matrix?](#what-is-the-dffp-application-matrix)
+- [Key application: retrospective metadata enrichment](#key-application-retrospective-data-quality-metadata-enrichment)
+- [Scientific demonstration: PHASE / PhenoPhaseR](#scientific-demonstration-phase--phenophaser)
+- [Release and pipeline versions](#release-and-pipeline-versions)
+- [Installation and configuration](#installation-and-configuration)
+- [Running the pipeline](#running-the-pipeline)
+- [Architecture and evidence policy](#architecture-and-evidence-policy)
+- [Outputs and reuse](#outputs-and-reuse)
+- [Human review and publication](#human-review-and-publication)
+- [Deterministic revalidation](#deterministic-revalidation)
+- [Testing and troubleshooting](#testing-and-troubleshooting)
+- [FAIRagro research context](#fairagro-research-context)
+- [Citation, license and acknowledgements](#citation-license-and-acknowledgements)
+
+## Background and motivation
+
+FAIR research data are not necessarily fit for every scientific purpose. Evaluating fitness requires evidence about dataset characteristics, production methods, validation, uncertainty, limitations and the requirements of the intended application.
+
+Much of this evidence is already documented in data papers, methodological publications and technical reports, but it is not consistently available as structured, machine-readable metadata. This restricts its computational discovery, comparison and reuse.
+
+DFFP-AM addresses this gap by extracting and formalizing existing document-based evidence rather than independently measuring data quality. It supports both the documentation of new datasets and the retrospective enrichment of existing research datasets.
+
+## What is the DFFP Application Matrix?
+
+DFFP-AM is research software for extracting, structuring, reviewing, comparing and documenting Data Fitness-for-Purpose (DFFP) information from scientific publications and technical documentation. It represents the relationship between datasets, reported quality evidence and application-specific requirements in a structured schema.
+
+| Information dimension | Examples of represented evidence |
+| --- | --- |
+| Dataset characteristics | Spatial and temporal coverage, resolution, thematic characteristics |
+| Application context | Intended purposes, application requirements, conditions of use |
+| Producer workflows | Inputs, methods, algorithms and processing steps |
+| Validation and quality indicators | Validation design, quantitative metrics, evaluation scope and support |
+| Uncertainty and limitations | Reported uncertainty, methodological constraints and scale limitations |
+| Reproducibility | Information supporting methodological transparency |
+| Evidence provenance | Source references, evidence types, source modalities and review status |
+| Decision risks | Documented or inferred concerns relevant to reuse, subject to expert review |
+
+For multiple documents, the approach can support cross-document comparison and generation of an application–data fitness matrix. The information is intended for researchers, data producers, data stewards and research infrastructure providers. The software does not assign an authoritative fitness judgment merely because a document reports a quality metric.
+
+## Key application: retrospective data-quality metadata enrichment
+
+Many datasets published in repositories such as Zenodo are accompanied by a scientific data paper (PDF), a methodological publication or technical documentation. Although these documents may report validation results, accuracy, uncertainty, limitations and intended applications, the corresponding dataset records may lack machine-readable quality metadata.
+
+DFFP-AM can process the accompanying documentation and convert the reported evidence into structured JSON with explicit provenance and review status. After appropriate expert review, these records can be associated with the corresponding dataset through its persistent identifier, supplementary metadata resources or an RO-Crate. Neither the original dataset nor the original publication needs to be modified.
+
+![Conceptual workflow: a published dataset and accompanying scientific data paper; DFFP-AM extracts, structures and validates evidence, which can be associated with the dataset after human review](docs/figures/dffp-am-metadata-enrichment.svg)
+
+**Figure 1. From document-based evidence to machine-actionable data quality: retrospective enrichment of published research datasets.** The conceptual workflow illustrates how DFFP-AM produces structured, provenance-aware evidence from scientific documentation and how that evidence can be linked to the corresponding dataset. The downstream applications are potential uses, not a claim that automated repository enrichment or quality-aware discovery services are already operational.
+
+Figure files: [SVG (vector)](docs/figures/dffp-am-metadata-enrichment.svg) · [PNG (raster)](docs/figures/dffp-am-metadata-enrichment.png).
+
+### Two complementary application pathways
+
+| Pathway | Input | Purpose |
+| --- | --- | --- |
+| Prospective quality documentation | Manuscripts and documentation for newly produced datasets | Provide structured quality evidence during dataset publication |
+| Retrospective metadata enrichment | Existing data papers, reports and documentation | Unlock previously documented evidence for computational reuse |
+
+Potential downstream uses include metadata enrichment, comparisons of reported quality evidence across datasets, evidence-informed fitness-for-purpose assessment, integration into FAIR Digital Research Objects and future quality-aware discovery services. Comparisons must take account of differences in validation designs, units, scope and application context. Missing evidence is not evidence of poor quality, and a reported metric does not establish suitability for an unrelated use case.
+
+### Example workflow for a published dataset
+
+1. Identify a dataset and its associated data paper; confirm their relationship and persistent identifiers.
+2. Obtain the PDF lawfully and confirm that it may be processed by the configured extraction service.
+3. Run the extraction pipeline on the paper, retaining the source package and validation artifacts.
+4. Review the structured evidence against the original paper, correcting unsupported statements and checking metric scope and resource identifiers.
+5. Export the reviewed evidence and associate it with the dataset as a supplementary resource or via RO-Crate, following the relevant publication requirements.
+
+This is a document-driven metadata enrichment workflow, not an automated update of arbitrary Zenodo records. Repository integration and quality-aware search are prospective development directions.
+
+## Scientific demonstration: PHASE / PhenoPhaseR
+
+The v1.2.0 release contains a human-reviewed demonstration based on the draft manuscript *Germany-wide 1 km time series of interpolated phenological phase-entry dates for eight major crop types, 1993–2025*.
+
+The demonstration shows how DFFP-AM documents dataset characteristics, production workflows, validation evidence, uncertainties, limitations and application context. It complements quantitative quality indicators and spatially explicit uncertainty information within the PHASE/PhenoPhaseR workflow.
+
+- [PHASE reviewed demonstration directory](examples/PHASE_reviewed_v353/)
+- [Archived software and demonstration files](https://doi.org/10.5281/zenodo.22236818)
+- [Related PHASE research resource](https://doi.org/10.5281/zenodo.23261550)
+- [Related DFFP resource](https://doi.org/10.5281/zenodo.23263487)
+
+The release includes `application_matrix.machine.json` and `application_matrix.reviewed.json`, together with review provenance, validation information, publication-gate status, JSON Schema and RO-Crate metadata. These files can be inspected without running the extraction pipeline or obtaining an API key.
+
+**Scientific status:** the PHASE example is a human-reviewed demonstration derived from a draft manuscript. It is not the final manuscript-bound PHASE metadata record. Within the PHASE/PhenoPhaseR approach, the structured producer-side evidence can be linked from an RO-Crate alongside the data, software, provenance, validation and uncertainty information.
 
 ## Release and pipeline versions
 
-This repository uses separate public release and internal pipeline version identifiers.
+| Component | Version |
+| --- | --- |
+| Public software release | `v1.2.0` |
+| Pipeline implementation | `v3.5.3` |
+| DFFP schema | `fairagro-dffp-v3.5.2` |
+| System prompt | `system_v2` |
+| Extraction prompt | `extraction_v12` |
+| Repair prompt | `repair_v4` |
 
-- **Software release:** `v1.2.0`
-- **Pipeline implementation:** `v3.5.3`
-- **DFFP schema:** `fairagro-dffp-v3.5.2`
-- **Extraction prompt:** `extraction_v12`
-- **System prompt:** `system_v2`
-- **Repair prompt:** `repair_v4`
+The public release identifier differs from the internal implementation version. Pipeline v3.5.3 retains the v3.5.2 schema and improves deterministic metric/evidence deduplication, table semantics, target-specific evaluation information, provenance portability and revalidation. A schema migration is not required merely because the implementation version advanced.
 
-The `v3.x` identifiers describe internal pipeline revisions and are distinct from the
-GitHub/Zenodo software release version. Pipeline v3.5.3 retains the v3.5.2 DFFP
-schema while hardening deterministic normalization, provenance portability,
-deduplication, structured-table semantics, and review/revalidation behavior.
-## Architecture
+See the [v3.5.3 change notes](V3_5_3_CHANGES.md), [changelog](CHANGELOG.md) and [version-specific source archive](https://github.com/MahdiHedayatMahmoudi/dffp-application-matrix/tree/v1.2.0).
 
-```text
-canonical PDF
-    |
-    v
-scientific_pdf_ingestion.py
-    |-- original.pdf
-    |-- docling/document.clean.md
-    |-- docling/document.docling.json
-    |-- docling/document.doctags.txt
-    |-- tables/*
-    |-- figures/*
-    |-- formulas/*
-    |-- audit/source_fidelity.json
-    `-- audit/recovery_queue.json
-              |
-              v
-multimodal_recovery.py   (optional/selective)
-              |
-              v
-source_bundle.py
-              |
-              v
-llm_service.py + models.py + prompts/*
-              |
-              v
-semantic_checks.py
-              |
-              v
-application_matrix.json
-extraction_manifest.json
-validation_report.json
-```
+## Installation and configuration
 
-## Important evidence policy
+### Requirements
 
-The **PDF is canonical**. Clean Docling Markdown is a readable representation of authored prose. Structured table/formula/figure recovery is a machine transcription of an authored source modality. Generic AI picture descriptions are not accepted as authored scientific evidence and are disabled in ingestion by default.
+A Python environment, the dependencies in `requirements.txt`, and access to the OpenAI API are needed for LLM-assisted extraction. The v3.5.3 release candidate was tested on Windows with Python 3.12; see the release change notes for the reported results. Docling may download models on first use unless local model artifacts are configured. Inspection of the example files and the deterministic review workflow do not require new LLM calls.
 
-`EvidenceRecord` therefore distinguishes:
-
-- `evidence_type`: explicit / inferred / derived / assumed;
-- `source_modality`: authored prose / table / figure / formula / caption;
-- `representation_method`: Docling Markdown / Docling structured data / visual recovery / native PDF text.
-
-This matters because an explicit value printed in an authored figure can still be **explicit scientific evidence** even though its textual representation was recovered by a VLM.
-
-## Installation
-
-Create a virtual environment and install:
+Clone the public repository (or use your authorized primary development clone). For the exact archived release, check out the version tag:
 
 ```bash
+git clone https://github.com/MahdiHedayatMahmoudi/dffp-application-matrix.git
+cd dffp-application-matrix
+git checkout v1.2.0
 python -m venv .venv
-# Linux/macOS
-source .venv/bin/activate
-# Windows PowerShell
-# .venv\Scripts\Activate.ps1
-
-pip install -U pip
-pip install -r requirements.txt
 ```
 
-Docling models may be downloaded on first use unless you provide a local artifacts path according to your Docling setup.
+Activate the virtual environment on Linux/macOS:
 
-Copy the environment template:
+```bash
+source .venv/bin/activate
+```
+
+Or on Windows PowerShell:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
+
+Install dependencies:
+
+```bash
+python -m pip install -U pip
+python -m pip install -r requirements.txt
+```
+
+The repository also includes a [Windows/Python 3.12 dependency lock file](requirements-lock-windows-py312.txt).
+
+### Environment settings
+
+Copy the template into a local `.env` file:
 
 ```bash
 cp .env.example .env
 ```
 
-Set `OPENAI_API_KEY` in `.env`.
-
-## One-command pipeline
-
-```bash
-python run_pipeline.py paper.pdf --output-dir outputs/phase
-```
-
-The default performs ingestion, queued high/medium structured recovery, DFFP extraction and exports.
-
-Skip visual recovery:
-
-```bash
-python run_pipeline.py paper.pdf --no-recovery --output-dir outputs/phase_no_recovery
-```
-
-This is allowed, but unresolved conversion/recovery items are carried into provenance and generate semantic warnings.
-
-## Separate scientific stages
-
-### 1. Ingest only
-
-```bash
-python run_pipeline.py paper.pdf --ingest-only
-```
-
-or directly:
-
-```bash
-python scientific_pdf_ingestion.py --input-dir ./papers --output-root scientific_source_packages
-```
-
-### 2. Recover a source package
-
-```bash
-python run_pipeline.py scientific_source_packages/<package> --recover-only
-```
-
-or directly:
-
-```bash
-python multimodal_recovery.py \
-  --package-dir scientific_source_packages/<package> \
-  --priorities high,medium \
-  --statuses required,recommended,review
-```
-
-### 3. Extract from an existing package
-
-```bash
-python run_pipeline.py scientific_source_packages/<package> --output-dir outputs/extraction
-```
-
-`<package>` means the **specific complete source-package subdirectory**, not the parent `scientific_source_packages` directory.
-The selected directory must directly contain `source_package_manifest.json` and `audit/source_fidelity.json`.
-
-If `scientific_source_packages` is beside `run_pipeline.py`, a Windows PowerShell example is:
+Windows PowerShell alternative:
 
 ```powershell
-python run_pipeline.py .\scientific_source_packages\YOUR_PACKAGE_FOLDER --output-dir .\output_current --strict
+Copy-Item .env.example .env
 ```
 
-This reuses the expensive Docling/visual-recovery work from the existing package. It rebuilds only the lightweight DFFP source bundle, runs the current extraction prompt/schema and deterministic postprocessing/checks, and writes the new extraction outputs.
+Set `OPENAI_API_KEY` locally. Never commit a populated `.env` or publish credentials. Check that you are permitted to transmit source-document content to the configured API before processing restricted or confidential documents.
 
-For publication-oriented iteration, `--strict` is recommended. If deterministic semantic errors remain, the CLI exits with code 2 and writes `application_matrix.unvalidated.json` instead of a normal `application_matrix.json`, while still preserving the manifest and validation report for debugging.
+Use the release-aligned defaults:
 
-By default v3.4.0 attempts one source-grounded semantic repair **only when ERROR-level deterministic checks remain**. The repair is then **deterministically consolidated with the initial extraction** rather than replacing it wholesale: corrected semantic fields from the repair remain authoritative, while source-supported canonical metrics and claim-level evidence from the initial extraction are preserved when the repair omitted them. Composite multi-metric summaries are demoted to section evidence once atomic metric records exist, tuning parameters are separated from validation metrics, omitted target rows in selected quantitative result tables can be restored from source candidates, and fitness views are rebuilt from the consolidated canonical ledger. `--strict` still fails if errors remain after consolidation. Disable repair with `DFFP_SEMANTIC_REPAIR=false` when you need a strictly single-call comparison.
-
-This makes it easy to compare experimental conditions such as:
-
-- old Markdown-only extraction;
-- new schema/prompt with clean Markdown;
-- provenance-aware source package without recovery;
-- provenance-aware source package with structured recovery.
-
-## Streamlit
-
-```bash
-streamlit run app_ui.py
-```
-
-The UI contains no hard-coded prompts or model names. Change models and prompt versions in `.env`.
-
-### Local secrets
-
-The clean source archive intentionally does **not** include `.env`. Copy `.env.example` to `.env` locally and add your API key there. Never commit or distribute the populated `.env`.
-
-## Prompt versioning
-
-Prompt files live under `prompts/`:
-
-```text
-prompts/system_v2.txt
-prompts/extraction_v2.txt   # historical
-prompts/extraction_v3.txt   # historical
-prompts/extraction_v4.txt   # historical
-prompts/extraction_v5.txt   # historical
-prompts/extraction_v7.txt   # historical
-prompts/extraction_v8.txt   # historical
-prompts/extraction_v9.txt   # frozen v3.2.8 base prompt
-prompts/extraction_v12.txt  # active, composes v11 plus quantitative-shape rules
-prompts/repair_v1.txt       # frozen repair base prompt
-prompts/repair_v4.txt       # active conditional semantic-repair prompt
-```
-
-The current active defaults are:
-
-```text
+```dotenv
 DFFP_SYSTEM_PROMPT_VERSION=system_v2
 DFFP_EXTRACTION_PROMPT_VERSION=extraction_v12
 DFFP_SCHEMA_VERSION=fairagro-dffp-v3.5.2
@@ -211,264 +180,159 @@ DFFP_RUN_PURPOSE=test
 DFFP_ALLOW_RELEASE_CONFIG_OVERRIDE=false
 ```
 
-The extraction manifest stores prompt hashes, model, schema version, declared run purpose, source PDF hash, source-bundle hash, source-fidelity summary and token usage. Keep `DFFP_RUN_PURPOSE=test` for trial runs; set it deliberately to `evaluation` or `publication` for the corresponding workflow. A run marked `test` cannot pass the publication gate.
+The UI uses settings from the environment rather than fixed model/prompt choices. Keep `test` for trials, and select `evaluation` or `publication` intentionally for those workflows. Test runs cannot pass the publication gate. Override release configuration only for deliberate, documented experiments.
 
-The manifest also records `semantic_repair_consolidations` when repair runs, including how many initial metrics were preserved, composite summaries demoted, tuning parameters separated, scopes harmonized and uncertainty views derived.
+## Running the pipeline
 
-## Key changes from the earlier DFFP extractor
+### Quick start: one-command extraction
 
-The schema now separates:
-
-- `dataset_characteristics` from downstream `input_data_requirements`;
-- `producer_workflow_inputs` from downstream requirements;
-- published dataset gaps from upstream observation gaps;
-- per-pixel metrics from `spatial_surface_summary` metrics;
-- scientific evidence type from representation/transcription method;
-- source-document DOI from related dataset/software/workflow identifiers.
-- source display strings (`value_or_summary`) from exact structured quantitative values (`quantitative_value`);
-- intended related-resource type from the type of object actually identified by its DOI/URL;
-- source-authored keywords from extractor-generated subject terms.
-
-Categorical fitness judgments remain `unassessed` unless the source or an explicit deterministic rule supports them.
-
-## v3.2 semantic refinements
-
-v3.2 focuses on publication-grade interpretation of validation and review provenance:
-
-- prediction-interval evaluation is normalized as **assessment / coverage / width (sharpness)** rather than interval "calibration";
-- `ValidationMetricRecord` separates metric summary `scope` from `evaluation_support` and `evaluation_population`;
-- `UncertaintyEvidence` separates spatial/support `scope` from `assessment_context`;
-- PICP/MPIW can therefore be represented as dataset/crop summaries that were evaluated at held-out stations without implying pixel-wise raster validation;
-- deterministic semantic checks flag deprecated interval-calibration terminology in normalized fields while preserving authored wording inside `source_text`;
-- the extraction model cannot self-assert `human_verified` or `human_corrected`: all LLM-produced evidence is deterministically reset to `machine_extracted`.
-
-The next publication-stage review workflow can promote review statuses only after actual author checking.
-
-
-## v3.2.1 metric-ledger refinements
-
-v3.2.1 tightens the quantitative metric model exposed by v3.2:
-
-- one canonical metric record now represents exactly one metric, target and aggregation scope;
-- `MetricScope.crop_phase` represents crop-phase summaries across multiple years, while `phase_year` is reserved for a specific year;
-- semantic checks flag semicolon/list-like scope labels and contradictions such as `scope=crop` with `scope_label=all crops`;
-- `application_profile.beneficiaries` is now explicit-source only; inferred beneficiary groups remain null;
-- `validation_and_diagnostics.validation_metrics` is the canonical quantitative metric ledger; producer-side and downstream fitness metric lists are derived deterministically from it after extraction, preventing duplicate values from drifting.
-
-## v3.2.2 consolidation refinements
-
-v3.2.2 combined the clean semantic behavior of v3.2 with the atomic metric ledger introduced in v3.2.1:
-
-- atomic splitting is explicitly **lossless**: MAE/RMSE, PICP/MPIW and different targets from one source statement/table must each become separate records rather than being dropped during splitting;
-- `dataset_family` with a specific crop label is a deterministic semantic error; crop and crop-phase summaries must use `crop` / `crop_phase`;
-- every canonical quantitative metric requires at least one evidence record;
-- downstream numerical use-case results remain in the canonical ledger and are deterministically routed to `application_specific_metrics`;
-- a narrow postprocessor normalizes deprecated prediction-interval-calibration wording in machine-generated semantic fields while preserving authored `source_text`/locators verbatim;
-- when interval metrics are explicitly evaluated at held-out stations, the validation limitations deterministically retain the corresponding “not all raster cells” caveat;
-- `--strict` prevents a semantically invalid extraction from being emitted under the normal `application_matrix.json` filename.
-
-## v3.2.3 completeness and provenance refinements
-
-v3.2.3 keeps the v3.2.2 metric architecture and adds source-aware completeness/provenance controls:
-
-- the source bundle now carries a deterministic source-item registry for tables, figures and formulas; page/item locators are injected after extraction rather than guessed by the model;
-- conservative section hints are derived only from separate prose references to structured items, avoiding caption-adjacency mistakes such as assigning Table 3 to the wrong section;
-- a quantitative metric-candidate index highlights explicit structured/prose metrics for completeness checking without turning them into fitness judgments;
-- when a structured-table target is selected, supported MAE/RMSE/PICP/MPIW sibling metrics must be preserved losslessly;
-- explicit numeric MPIW, BSE-summary and demonstrated downstream-use results can now trigger strict completeness errors when omitted;
-- unsupported `analysis_type="model calibration"` is now an error when the producer workflow itself contains no calibration step;
-- an already source-supported crop-occurrence/agricultural-land-use limitation is propagated into the spatial `known_scale_limitations` field;
-- the active prompt is `extraction_v7` and the manifest schema version is `fairagro-dffp-v3.2.3`.
-
-
-## v3.2.4 cross-document generalization refinements
-
-v3.2.4 is intentionally a **document-agnostic** refinement rather than a patch for one manuscript:
-
-- quantitative candidate discovery now recognizes generic metric-like table headers and explicit paper-specific name/value prose in addition to familiar metrics; no document-specific metric values, crops, places, figure numbers or section numbers are coded into the extraction logic;
-- structured-table completeness is generic: once a target row is selected, metric-like sibling columns for that row must not silently disappear, including unfamiliar paper-specific metrics;
-- summary-level quality/uncertainty metrics in authored prose/captions and numerical demonstrated-application results receive source-aware completeness checks so table extraction does not suppress other authored modalities;
-- `MetricScope` now includes reusable scopes such as `dataset`, `subgroup`, `variable_or_layer`, `study_or_site`, `experiment_or_treatment`, `model_or_method`, and spatial/temporal subset scopes while retaining agricultural crop scopes for backwards compatibility;
-- physical/statistical support is kept in `evaluation_support`; a named scientific target must not use a raster/station/support-like metric scope merely because the value was summarized over that support;
-- source-item IDs are modality-specific: ordinary authored prose no longer inherits a nearby table/figure/formula locator, while true structured evidence still receives deterministic page/item metadata;
-- obvious PDF line-number noise is removed conservatively from numbered section headings before source-registry mapping;
-- unsupported `model calibration` is removed deterministically when the producer workflow contains no calibration/parameter-estimation step, preventing potential-use leakage even when strict mode is not used;
-- spatial applicability propagation now reuses an already extracted source-supported limitation rather than generating geography/crop-specific wording;
-- held-out-observation interval limitations are worded generically, with raster/grid wording used only when the current document actually describes raster/grid products;
-- the active prompt is `extraction_v8` and the manifest schema version is `fairagro-dffp-v3.2.4`.
-
-The active prompt explicitly states that examples are schema illustrations only and that entities, metrics, units, methods and use cases must come from the current paper.
-
-
-## v3.2.5 cross-modal completeness and semantic repair
-
-v3.2.5 keeps the document-agnostic v3.2.4 schema and strengthens extraction completeness without encoding any values, crops, places, figures, tables or section numbers from a particular manuscript:
-
-- prose candidate discovery now uses focused sentence/adjacent-sentence windows in addition to paragraphs, improving capture of fine-grained validation, uncertainty and demonstrated-application results;
-- known short metric aliases use token boundaries so abbreviations such as BSE, SE or p cannot be spuriously matched inside unrelated words;
-- a compact **HIGH-PRIORITY QUANTITATIVE COMPLETENESS CANDIDATES** block brings source-derived summary quality/uncertainty and demonstrated numerical results to the model's attention while keeping the full candidate index available for audit;
-- completeness checks match a named scientific target across compatible subsection/parent-section representations, so a coarser table result does not substitute for an explicitly reported finer-grained result;
-- demonstrated downstream numerical results remain required canonical metrics with `context=downstream_use_case` and are routed deterministically to `application_specific_metrics`;
-- analysis-type leakage protection is generalized for guarded controlled labels: for example, `remote-sensing analysis` is removed when remote-sensing inputs/methods do not occur in the producer workflow, while genuine remote-sensing papers retain it;
-- when deterministic ERROR-level checks remain after the first extraction, the pipeline can perform **one focused semantic-repair call** using the current record, exact error list and original source bundle. Valid source-supported content is preserved; repair cannot bypass the strict Pydantic schema or final semantic checks;
-- semantic repair is configurable with `DFFP_SEMANTIC_REPAIR`, `DFFP_SEMANTIC_REPAIR_MAX_ATTEMPTS` and `DFFP_SEMANTIC_REPAIR_PROMPT_VERSION`; set `DFFP_SEMANTIC_REPAIR=false` to force single-call extraction for controlled experiments;
-- manifests record the initial extraction run, any repair run(s), repair failure (if any), and the final structured run separately for reproducibility;
-- active extraction prompt: `extraction_v9`; conditional repair prompt: `repair_v1`; manifest schema version: `fairagro-dffp-v3.2.5`.
-
-The semantic-repair call is not unconditional: a normal extraction that has no deterministic ERROR-level issues remains a single LLM extraction call. This preserves cost and experimental clarity while giving strict mode a source-grounded recovery path for genuine completeness/semantic omissions.
-
-## v3.2.6 deterministic repair consolidation
-
-v3.2.6 keeps the document-agnostic extraction/repair prompts from v3.2.5 and changes how a repair result is integrated:
-
-- repair is treated as an additive/corrective patch rather than a wholesale replacement; corrected semantic classifications from the repair remain authoritative, while source-supported atomic metrics and claim-level evidence from the first extraction are retained when the repair omits them;
-- exact duplicate canonical metrics are merged with their evidence; hierarchical targets remain independent;
-- structured-table sibling values can be backfilled deterministically only when the current source already supplies enough prototypes to establish both the target scope and the metric context/support, avoiding document-specific metric assumptions;
-- generic composite records that bundle multiple named metrics are removed from the canonical ledger once atomic records exist, while their supporting evidence is retained at section level; unresolved composite canonical records are a semantic error;
-- quantitative workflow settings/parameters are separated into `validation_and_diagnostics.tuning_parameters` instead of being mixed with validation metrics;
-- matching targets are scope-harmonized conservatively when a domain-specific target scope and only a generic fallback scope coexist;
-- cross-validated interval metrics deterministically populate missing uncertainty-measure views;
-- old derived fitness lists are discarded after consolidation and rebuilt from the final canonical metric ledger, preventing stale repaired copies from reintroducing duplicate or outdated scopes;
-- manifests record `semantic_repair_consolidations` for auditability.
-
-No paper-specific crop, geography, metric value, section number, table/figure ID or use-case value is encoded in these rules. Active extraction prompt remains `extraction_v9`, repair prompt remains `repair_v1`, and the schema version is `fairagro-dffp-v3.2.6`.
-
-## v3.2.7 validator/consolidation hardening
-
-v3.2.7 keeps `extraction_v9` and `repair_v1` unchanged and focuses on deterministic correctness revealed by a full output manifest + validation report:
-
-- release prompt/schema versions are locked by default so a stale `.env` cannot silently make a new package run an older extraction contract; intentional experiments may set `DFFP_ALLOW_RELEASE_CONFIG_OVERRIDE=true`;
-- the manifest records the effective release configuration and any stale environment overrides that were ignored;
-- prose metric discovery now requires an adjacent value or explicit result relation and rejects formula exponents, enumerated method steps, nominal-level mentions and citation/method fragments that previously created false completeness errors;
-- target hints accept legitimate temporal targets but reject citation/protocol phrases and normalize simple plurals for aggregate-target matching;
-- dataset-family `scope_label` values are normalized to target-only wording rather than mixing target and statistic description;
-- structured sibling backfill distinguishes metric qualifiers such as `MAE` versus `MAE range`, so an already selected table row can preserve both without conflating them;
-- repair evidence is deduplicated by claim + source anchor, child-target numerical evidence is removed from broader parent records when a dedicated child record exists, and method definitions with no standalone numerical outcome are demoted from the canonical metric ledger;
-- normalized `interval calibration metrics/statistics` wording is converted to interval-assessment terminology while literal source quotations remain unchanged;
-- the source-completeness validator deduplicates equivalent prose errors and uses result-bearing metric candidates rather than every nearby metric mention.
-
-These rules are domain-agnostic and contain no manuscript-specific crop, place, metric value, table/figure ID or section number. Schema version: `fairagro-dffp-v3.2.7`.
-
-## Multimodal recovery defaults
-
-The integrated recovery executor was adjusted for this scientific use case:
-
-- statuses: `required,recommended,review`;
-- priorities: `high,medium`;
-- formula recovery therefore runs by default rather than being skipped as medium priority;
-- queue entries without a recoverable asset remain visible in fidelity provenance but are skipped by default bulk VLM execution rather than failing the whole run.
-
-## Outputs
-
-Typical extraction output directory:
-
-```text
-application_matrix.json
-extraction_manifest.json
-validation_report.json
-application_matrix.xlsx
-application_matrix.html
-application_matrix_interactive.html
-```
-
-The source package separately retains the canonical PDF, Docling representations, visual assets, source-fidelity audit, recovery queue, recovery metadata and the generated `dffp/source_bundle.txt`.
-
-## Tests
-
-Tests that do not require Docling/model downloads can be run with:
+From the repository root, replace `paper.pdf` with the path to your source document:
 
 ```bash
-pytest -q
+python run_pipeline.py paper.pdf --output-dir outputs/phase
 ```
 
-## Recommended research workflow
+The default workflow performs ingestion, queued selective multimodal recovery, extraction, deterministic processing and export. To skip visual recovery explicitly:
 
-For evaluation, preserve every generated source package and extraction manifest. Do not overwrite prompt versions used for reported results. Compare pipeline variants using fixed PDF, fixed model, fixed prompt version and fixed schema version whenever you want to attribute an improvement to one component.
+```bash
+python run_pipeline.py paper.pdf --no-recovery --output-dir outputs/phase_no_recovery
+```
 
-## Troubleshooting: pandas 3 / interrupted ingestion
+Skipping recovery leaves unresolved source-fidelity items in the provenance and may generate warnings.
 
-The ingestion code is compatible with both pandas 2.x and 3.x. In pandas 3,
-`DataFrame.applymap()` was removed; the pipeline now uses a compatibility helper
-that prefers `DataFrame.map()` and falls back for older pandas versions.
+### Run scientific stages separately
 
-If Docling conversion finishes but a later export/audit step fails, **do not enable
-"Rebuild existing source package" on the next run**. The pipeline will detect the
-existing `docling/document.docling.json` and resume the incomplete package without
-running the expensive PDF conversion again. Use rebuild/overwrite only when you
-really want to discard the cached source package and reconvert the PDF.
+**Ingest only:**
 
-Warnings about `strict_text` deprecation, disabled external Docling plugins, or
-Transformers image-processing aliases are non-fatal unless followed by an actual
-traceback.
+```bash
+python run_pipeline.py paper.pdf --ingest-only
+# Alternative: ingest a directory of papers
+python scientific_pdf_ingestion.py --input-dir ./papers --output-root scientific_source_packages
+```
 
+**Recover a source package:**
 
+```bash
+python run_pipeline.py scientific_source_packages/<package> --recover-only
+```
 
-## Prompt-version preflight and stale `.env` files
+Or invoke the recovery module directly:
 
-The current package ships `prompts/system_v2.txt`, historical `prompts/extraction_v2.txt`,
-historical `prompts/extraction_v3.txt`/`prompts/extraction_v4.txt`/`prompts/extraction_v5.txt`/`prompts/extraction_v7.txt`/`prompts/extraction_v8.txt`, active `prompts/extraction_v9.txt`, and conditional `prompts/repair_v1.txt`. If you reused an older `.env`, update these lines:
+```bash
+python multimodal_recovery.py \
+  --package-dir scientific_source_packages/<package> \
+  --priorities high,medium \
+  --statuses required,recommended,review
+```
+
+Replace `<package>` with the actual source-package directory name. Default recovery includes high and medium priorities with required, recommended and review statuses. Items lacking a recoverable asset remain in provenance rather than stopping the entire batch by default.
+
+**Extract from an existing package:**
+
+```bash
+python run_pipeline.py scientific_source_packages/<package> --output-dir outputs/extraction
+```
+
+PowerShell example for strict extraction:
+
+```powershell
+python run_pipeline.py .\scientific_source_packages\YOUR_PACKAGE_FOLDER --output-dir .\output_current --strict
+```
+
+Select the individual package folder, not the parent directory. It must contain `source_package_manifest.json` and `audit/source_fidelity.json`. Reusing a package avoids repeating its completed Docling and visual-recovery stages.
+
+`--strict` is recommended for publication-oriented work. If deterministic errors persist, the CLI exits with code 2 and preserves an `application_matrix.unvalidated.json` together with diagnostic artifacts rather than exporting it as a normally validated matrix.
+
+A focused semantic-repair call can be triggered by remaining ERROR-level checks. Repair is consolidated with the original extraction, retaining supported evidence and quantitative records rather than discarding them wholesale. Set `DFFP_SEMANTIC_REPAIR=false` for controlled single-extraction-call comparisons. The repair configuration also includes `DFFP_SEMANTIC_REPAIR_MAX_ATTEMPTS`.
+
+### Streamlit extraction interface
+
+```bash
+streamlit run app_ui.py
+```
+
+The extraction UI supports the document-processing workflow. A separate review UI is described below.
+
+## Architecture and evidence policy
 
 ```text
-DFFP_SYSTEM_PROMPT_VERSION=system_v2
-DFFP_EXTRACTION_PROMPT_VERSION=extraction_v9
-DFFP_SCHEMA_VERSION=fairagro-dffp-v3.2.8
+Canonical scientific PDF
+    |
+    v
+scientific_pdf_ingestion.py  (Docling + source-fidelity audit)
+    |-- original.pdf
+    |-- docling/document.clean.md
+    |-- docling/document.docling.json
+    |-- docling/document.doctags.txt
+    |-- tables/, figures/, formulas/
+    |-- audit/source_fidelity.json
+    `-- audit/recovery_queue.json
+    |
+    v
+multimodal_recovery.py  (selective structured recovery)
+    |
+    v
+source_bundle.py  (provenance-aware representation)
+    |
+    v
+llm_service.py + models.py + prompts/  (structured extraction)
+    |
+    v
+semantic post-processing and deterministic validation
+    |
+    v
+Machine matrix + manifest + validation report + exports
+    |
+    v
+Independent human review -> reviewed matrix -> publication gate
 ```
 
-Restart Streamlit after editing `.env`, because settings are cached for the running process.
-The pipeline now validates prompt files **before** starting expensive Docling conversion, so
-a stale prompt version fails immediately with the available prompt versions listed.
+### Evidence policy
 
-If a previous run already produced `audit/source_fidelity.json`, rerunning the same PDF with
-**Rebuild existing source package unchecked** reuses that source package. Structured visual
-recovery is also cached by asset hash and prompt version, so successfully recovered items do
-not need another model call.
+The original PDF is the canonical scientific source. Docling Markdown and recovered structured table, formula or figure content are machine representations of that source. An authored number recovered from a figure may constitute explicit evidence, but an AI-generated description is not itself an authored scientific claim. Generic image descriptions are disabled by default during ingestion.
 
+`EvidenceRecord` distinguishes `evidence_type` (explicit, inferred, derived, assumed), `source_modality` (authored prose, table, figure, formula, caption) and `representation_method` (Docling Markdown, Docling structured data, visual recovery, native PDF text). These distinctions preserve the difference between the scientific claim and the process that represents it.
 
-## Structured Outputs schema compatibility
+### Structured model and quantitative metrics
 
-The extraction service prefers the official Python SDK Pydantic path:
+The model distinguishes dataset characteristics from downstream input requirements, producer inputs from potential reuse requirements, observation gaps from product gaps, and source-document identifiers from related-resource identifiers. Metric scope is separate from evaluation support/population. The canonical metric ledger is `validation_and_diagnostics.validation_metrics`; associated fitness views are derived from it rather than treated as independent measurements.
 
-```python
-client.responses.parse(..., text_format=FAIRagroApplicationDataFitnessModel)
-```
+Each atomic metric record represents one metric, target and aggregation scope. `quantitative_value` stores structured numeric components while `value_or_summary` and `as_reported` retain source-faithful wording. Supported representations include scalars, ranges, estimates with ranges/uncertainty, labeled series and conservative text summaries. No numerical component should be invented. Categorical fitness remains `unassessed` unless supported by the source or a defined deterministic rule.
 
-This avoids hand-maintaining JSON Schema details such as Pydantic `$ref` nodes.
-A sanitized `responses.create` fallback remains for compatible older endpoints.
-If your environment does not expose `responses.parse`, upgrade the SDK with
-`python -m pip install -U openai`.
+### Prompt versioning and reproducibility
 
+The active prompts are [system_v2](prompts/system_v2.txt), [extraction_v12](prompts/extraction_v12.txt) and [repair_v4](prompts/repair_v4.txt). Historical prompts remain under [prompts/](prompts/) for reproducing prior experiments. The extraction manifest records effective prompt/schema/model settings, hashes of scientific inputs and prompts, run purpose, source fidelity, token usage and repair-consolidation information. Keep these records with the corresponding outputs.
 
-## Clean repository versus generated runtime data
+## Outputs and reuse
 
-The clean repository contains only pipeline source code, prompts, tests, configuration
-templates and documentation. The following directories are generated at runtime and
-should not be distributed as part of a clean source-code release:
+Typical validated extraction outputs include:
 
-```text
-scientific_source_packages/
-outputs/
-archive_pre_v*/
-__pycache__/
-.pytest_cache/
-```
+| Artifact | Purpose |
+| --- | --- |
+| `application_matrix.json` | Canonical machine-readable DFFP evidence |
+| `extraction_manifest.json` | Run configuration, identities and provenance |
+| `validation_report.json` | Deterministic validation findings |
+| `application_matrix.schema.json` | Structural schema for the JSON output |
+| `application_matrix.xlsx` | Normalized tabular inspection of records and evidence |
+| `application_matrix.html` | Human-readable inspection |
+| `application_matrix_interactive.html` | Interactive inspection |
+| `ro-crate-metadata.json` | JSON-LD descriptor linking the research artifacts |
 
-Keep generated scientific source packages separately when they are needed for provenance,
-reproducibility or extraction-only reruns. Do not commit `.env`; copy `.env.example` to
-`.env` locally and add your own API key.
+The Excel workbook includes `records`, `record_fields`, `quantitative_metrics`, `related_resources`, `evidence` and `semantic_checks` sheets. Large nested fields are split into auditable chunks; the JSON remains the canonical representation. The source package separately retains the original PDF, Docling outputs, recovery/audit artifacts and `dffp/source_bundle.txt`.
 
-## v3.2.8 maintenance freeze
+Use the JSON and its schema to explore or consume structured evidence, the workbook or HTML for inspection, and the manifest and validation report for audit. Preserve the relevant artifacts together when integrating outputs with a dataset. An RO-Crate descriptor can package and link the domain JSON, schema, manifest and validation report; it does not independently establish the scientific quality of the data.
 
-v3.2.8 keeps `system_v2`, `extraction_v9`, and `repair_v1` unchanged. It is a deterministic maintenance release intended to freeze the automatic extraction layer after a strict-pass extraction. Recovered authored captions are now accepted as valid visual-recovery provenance, and the broad `machine learning` analysis label requires explicit producer-workflow evidence rather than statistical modelling/interpolation alone. Schema version: `fairagro-dffp-v3.2.8`.
+## Human review and publication
 
-## v3.3.0 human review and publication workflow
+**DFFP-AM does not independently measure, certify or guarantee data quality or fitness-for-purpose.** Schema validation and deterministic semantic checks do not replace scientific assessment. Human domain-expert verification is required before extracted or inferred statements are treated as authoritative metadata.
 
-v3.3.0 keeps the automatic extraction layer frozen at `system_v2` + `extraction_v9`
-+ `repair_v1` with extraction schema `fairagro-dffp-v3.2.8`. Human review is an
-independent deterministic layer and does not call the LLM.
+The independent, LLM-free review layer distinguishes `machine_extracted`, `human_verified` and `human_corrected` evidence. It retains the hash-protected original machine baseline, review identities and decisions. The extraction model cannot promote its own outputs to human-reviewed status.
 
-### 1. Initialize a review workspace
+The following examples use Windows PowerShell. Substitute your actual directories and reviewer information.
 
-Start from a strict-pass machine output and preserve all three audit artifacts:
+### 1. Initialize the review workspace
+
+Start with a strict-pass extraction and matching audit artifacts:
 
 ```powershell
 python run_review.py init .\output_63\application_matrix.json `
@@ -478,7 +342,7 @@ python run_review.py init .\output_63\application_matrix.json `
   --reviewer "Reviewer name"
 ```
 
-This creates:
+The workspace retains:
 
 ```text
 review_63/
@@ -489,12 +353,17 @@ review_63/
   review_manifest.json
 ```
 
-The machine baseline is hash-protected. Re-initializing the same workspace from a
-different matrix is refused rather than overwriting review provenance.
+Do not overwrite a review workspace with a different machine baseline.
 
-### 2. Review items
+### 2. Review evidence
 
-For a command-line decision:
+Launch the interactive review app and select the initialized directory in its sidebar:
+
+```powershell
+streamlit run review_app.py
+```
+
+Alternatively, substitute an actual review ID for `<review_id>` and record decisions via the CLI:
 
 ```powershell
 python run_review.py decide .\review_63 <review_id> verify --reviewer "Reviewer name"
@@ -502,7 +371,7 @@ python run_review.py decide .\review_63 <review_id> reject --reviewer "Reviewer 
 python run_review.py decide .\review_63 <review_id> defer --reviewer "Reviewer name" --reason "Check final manuscript"
 ```
 
-A correction uses a small JSON object containing only the fields that should change:
+For corrections, provide a JSON patch containing the fields to change:
 
 ```powershell
 python run_review.py decide .\review_63 <review_id> correct `
@@ -511,33 +380,26 @@ python run_review.py decide .\review_63 <review_id> correct `
   --patch-file .\correction.json
 ```
 
-Parent metric/resource/parameter corrections may not replace their `evidence` arrays;
-review evidence records separately so scientific provenance cannot be silently rewritten.
+Correct, Reject and Defer require meaningful reasons; Verify may be recorded without a note. Corrections must actually change a field. Do not replace parent record `evidence` arrays in a correction patch; review their evidence separately. A retained parent must not lose its last supporting evidence record through a conflicting child rejection.
 
-For an interactive interface:
-
-```powershell
-streamlit run review_app.py
-```
-
-Enter the initialized review directory in the sidebar. The UI filters by priority,
-item type and status, and records every verify/correct/reject/defer action in
-`review_manifest.json`.
-
-### 3. Derive the reviewed matrix
+### 3. Derive and check the reviewed matrix
 
 ```powershell
+python run_review.py conflicts .\review_63
+python run_review.py audit .\review_63
 python run_review.py derive .\review_63
+python run_review.py gate .\review_63
 ```
 
-This writes `application_matrix.reviewed.json` from the immutable machine baseline plus
-review decisions. It never edits `application_matrix.machine.json`. Canonical metric
-changes are propagated deterministically into the fitness metric views.
+Derivation writes `application_matrix.reviewed.json` from the machine baseline and recorded decisions without modifying the original. Canonical metric corrections propagate to derived fitness views. Structural conflicts can prevent derivation; audit issues can block publication even when draft derivation remains possible.
 
-### 4. Publication state and gate
+For legacy v3.3.0/v3.3.1 workspaces, run `python run_review.py migrate .\review_63` before auditing, resolving conflicts, deriving and checking the gate. Retain the original baseline and review history.
 
-Do not mark a current draft as frozen merely to make the gate pass. After the source
-manuscript is genuinely frozen and its source-document identifier has been checked:
+### 4. Publication gate
+
+For a final publication workflow, deliberately set `DFFP_RUN_PURPOSE=publication`, freeze the actual manuscript, produce a clean strict extraction with the appropriate versioned pipeline, initialize its review workspace and complete the required review.
+
+Only after the source is genuinely frozen and its identifier has been checked, record that state using the real DOI (the string below is a placeholder):
 
 ```powershell
 python run_review.py source-state .\review_final `
@@ -548,69 +410,20 @@ python run_review.py source-state .\review_final `
 python run_review.py gate .\review_final
 ```
 
-The gate remains closed if machine validation has errors/warnings, required review is
-pending/deferred, the manuscript is not frozen, or the source identifier is unresolved.
+The gate blocks publication when required conditions are unmet, including validation findings, unresolved review requirements, draft source state or unchecked identifiers. A test run is not eligible. Never change a draft's status merely to pass the gate.
 
-When the gate passes, choose the explicit project-specific stable filename:
+After the gate passes, publish using the intended stable filename:
 
 ```powershell
 python run_review.py publish .\review_final `
   --output .\publication\PHASE_DFFP_application_matrix.json
 ```
 
-The generic pipeline deliberately does not hard-code the PHASE filename. For another
-paper or dataset, provide the appropriate stable publication name.
+Use the appropriate name for your own dataset. The PHASE filename is an example, not a universal pipeline default. The release's draft-derived PHASE demonstration is distinct from a final gated publication record.
 
-The recommended publication sequence is: set `DFFP_RUN_PURPOSE=publication` -> freeze the manuscript -> run the
-v3.4.0 extraction once -> strict 0/0 validation -> initialize a fresh review workspace ->
-human review -> publication gate -> final matrix / RO-Crate linkage.
+## Deterministic revalidation
 
-## v3.3.1 review evidence dependencies
-
-v3.3.1 keeps the v3.2.8 automatic extractor frozen and hardens only the human
-review layer. A retained canonical parent must not lose its final source-evidence
-record through a child-evidence rejection. Use `python run_review.py conflicts
-<review_dir>` to inspect contradictory decisions created by an older v3.3.0
-workspace. Resolve a conflict by changing the evidence decision to Verify,
-Correct, or Defer, or reject the unsupported parent record first.
-
-Existing v3.3.0 review directories are compatible and should be reused rather
-than reinitialized, so prior decisions and the immutable machine-baseline hash
-are preserved.
-
-## v3.3.2 review derivation hardening
-
-v3.3.2 does not change automatic extraction. It fixes a human-review derivation
-edge case where a rejected canonical validation metric could be promoted back
-from an old fitness-metric mirror. During review derivation, fitness views are
-now rebuilt strictly from the edited canonical ledger with legacy promotion
-disabled.
-
-Review decisions `Correct`, `Reject`, and `Defer` require a meaningful reason;
-`Verify` may be recorded without a note. Correction patches must change at least
-one machine-baseline field. Older review workspaces are migrated from the
-immutable baseline and decision history to `fairagro-dffp-review-v1.2`; stale
-derived artifacts are invalidated and regenerated.
-
-For an existing v3.3.0/v3.3.1 workspace:
-
-```powershell
-python run_review.py migrate .\review_63
-python run_review.py audit .\review_63
-python run_review.py conflicts .\review_63
-python run_review.py derive .\review_63
-python run_review.py gate .\review_63
-```
-
-`audit` is intentionally separate from `conflicts`: conflicts are structural
-review-dependency contradictions that block derivation; audit issues are review
-provenance-quality problems that block publication but leave draft derivation
-available so legacy workspaces can be inspected and repaired.
-
-## Revalidate an existing output without another LLM call
-
-If extraction finished but a later deterministic check was corrected, reuse the
-existing matrix and its matching extraction manifest:
+To rerun normalization and validation after a deterministic code correction, retain the original matrix and its matching extraction manifest. This avoids another LLM extraction call:
 
 ```powershell
 python revalidate_output.py `
@@ -620,95 +433,86 @@ python revalidate_output.py `
   --strict
 ```
 
-The command records both input hashes, declares `llm_api_called=false`, reruns
-normalization and deterministic validation, and emits the validated matrix,
-schema, workbook, HTML, and RO-Crate descriptor when clean.
+The revalidation manifest records input hashes and `llm_api_called=false`. Clean runs emit the validated matrix and supporting schema, workbook, HTML and RO-Crate descriptor. Revalidation is not a substitute for human scientific review.
 
-## v3.5.2 deterministic revalidation and Excel normalization
+## Testing and troubleshooting
 
-v3.5.2 suppresses duplicate prose-candidate false positives only when candidates
-share the exact source section and metric/value signature and a peer target is
-represented. This fixes discovery-window noise such as a procedural phrase
-(`every phase and year`) competing with the actual summary target (`seven winter
-wheat phases`) without weakening genuine missing-metric checks.
+Run the automated tests that do not require Docling/model downloads:
 
-Excel now uses normalized `records`, `record_fields`, `quantitative_metrics`,
-`related_resources`, `evidence`, and `semantic_checks` sheets. Large nested JSON
-is split into auditable path/value chunks, avoiding Excel's 32,767-character cell
-limit. The canonical JSON remains lossless.
+```bash
+pytest -q
+```
 
-## v3.5.1 SDK parse resilience hotfix
+The v3.5.3 change notes report 140 passing tests for the release candidate on Windows/Python 3.12. This is a historical release result, not a new test execution or an independent scientific accuracy benchmark.
 
-v3.5.1 handles a Structured Outputs edge case in which the response satisfies
-the generated JSON Schema but violates a Pydantic cross-field rule during
-`responses.parse`. Before cross-field validation, `QuantitativeMetricValue` now
-selects the strongest shape supported by the components actually returned:
+For controlled evaluation, keep PDF, model, schema and prompt versions fixed as appropriate; retain each source package and extraction manifest. Compare Markdown-only, no-recovery and structured-recovery variants explicitly. Do not overwrite prompts that were used for reported scientific results.
 
-- bounds without a central value become `range`;
-- a central value without bounds becomes `scalar`;
-- central value plus both bounds becomes `estimate_with_range`;
-- central value plus uncertainty components becomes `estimate_with_uncertainty`;
-- points become `labeled_series`;
-- otherwise the object becomes `text_summary` for conservative reparsing/repair.
+### Troubleshooting
 
-No numerical component is invented. `extraction_v12` and `repair_v4` explicitly
-require the selected kind to match its supplied components.
+- **Stale `.env`:** use the release-aligned values above (`extraction_v12`, `repair_v4`, `fairagro-dffp-v3.5.2`, `system_v2`) rather than historical v3.2.x settings. Prompt preflight checks run before costly ingestion; restart Streamlit after environment changes.
+- **Interrupted ingestion:** if `docling/document.docling.json` exists, rerun without selecting **Rebuild existing source package** so that completed conversion can be reused. Structured visual recovery is also cached by asset hash and prompt version. Rebuild only when intentional.
+- **pandas compatibility:** the ingestion compatibility helper uses `DataFrame.map()` where available, with a fallback for older pandas versions. Non-fatal warnings are distinct from an actual traceback.
+- **Structured Outputs SDK:** the preferred SDK path uses `client.responses.parse(..., text_format=FAIRagroApplicationDataFitnessModel)` with a compatible `responses.create` fallback. If the required SDK interface is missing, check the installed dependencies and upgrade the OpenAI SDK in the virtual environment if appropriate.
+- **Strict failure:** inspect the validation report and unvalidated matrix; retain the manifest. Use deterministic revalidation if the issue was corrected in the deterministic layer. Do not manually rename an invalid output as validated.
 
-## v3.5.0 publication-grounding refinement
+### Source repository hygiene
 
-v3.5.0 keeps v3.4.1's complete structured metric extraction and strengthens the
-parts where repeated runs could diverge from the source. Standalone records now
-carry deterministic SHA-256 identities for the canonical PDF and exact source
-bundle. Scientific packages written on Windows can be read on Linux because
-manifest paths are normalized portably.
+Do not distribute credentials, caches or unapproved generated research artifacts. Generated directories include `scientific_source_packages/`, `outputs/`, `archive_pre_v*/`, `__pycache__/` and `.pytest_cache/`. Retain source packages separately where necessary for provenance and reproducibility, subject to access and licensing restrictions. The curated PHASE example is an intentional public demonstration.
 
-The quantitative parser and prompt preserve a central statistic together with
-its reported range, for example `2.8-5.1 days (median 3.9 days)`. JSON exports
-use JSON numbers for structured numeric fields while `value_or_summary` and
-`as_reported` retain the authored lexical form.
+### Development history
 
-Authored limitation/risk sections are surfaced as a qualitative completeness
-checklist and low-coverage items trigger a focused repair pass. Every identifier
-marked `source_explicit` must have direct evidence. Publication-mode and
-`--strict` runs emit only `application_matrix.unvalidated.json` when semantic
-errors remain.
+Detailed changes are maintained in the repository rather than repeated in the main README. Historical documents describe historical configurations, not the active v1.2.0 defaults.
 
-Each validated export now includes `application_matrix.schema.json` and a minimal
-`ro-crate-metadata.json` JSON-LD descriptor. The application matrix remains the
-scientific domain JSON; RO-Crate packages it together with its schema, manifest,
-and validation report.
+| Pipeline series | Detailed notes |
+| --- | --- |
+| v3.2 | [3.2](V3_2_CHANGES.md), [3.2.1](V3_2_1_CHANGES.md), [3.2.2](V3_2_2_CHANGES.md), [3.2.3](V3_2_3_CHANGES.md), [3.2.4](V3_2_4_CHANGES.md), [3.2.5](V3_2_5_CHANGES.md), [3.2.6](V3_2_6_CHANGES.md), [3.2.7](V3_2_7_CHANGES.md), [3.2.8](V3_2_8_CHANGES.md) |
+| v3.3 | [3.3.0](V3_3_0_CHANGES.md), [3.3.1](V3_3_1_CHANGES.md), [3.3.2](V3_3_2_CHANGES.md) |
+| v3.4 | [3.4.0](V3_4_0_CHANGES.md), [3.4.1](V3_4_1_CHANGES.md) |
+| v3.5 | [3.5.0](V3_5_0_CHANGES.md), [3.5.1](V3_5_1_CHANGES.md), [3.5.2](V3_5_2_CHANGES.md), [3.5.3](V3_5_3_CHANGES.md) |
 
-## v3.4.1 Structured Outputs compatibility hotfix
+See also [CHANGELOG.md](CHANGELOG.md).
 
-v3.4.1 keeps quantitative values as `Decimal` objects during Python validation,
-but exposes them as JSON Schema `number` fields to OpenAI Structured Outputs.
-This avoids Pydantic's default decimal-as-number-or-string schema, whose string
-branch contains a regex negative lookahead that the API rejects.
+## FAIRagro research context
 
-The pipeline now validates its generated API schema during preflight, before
-PDF ingestion or multimodal recovery. `value_or_summary` and
-`quantitative_value.as_reported` are intentionally retained as source-faithful
-display fields; the structured estimate, bounds, nominal level, unit,
-aggregation, points, and uncertainty fields remain available for machine
-validation and downstream semantic export.
+Within the broader **FAIRagro Data Quality & Fitness-for-Purpose** research activities at JKI, complementary contributions address different aspects of quality-aware research data reuse:
 
-## v3.4.0 quantitative and evidence refinement
+| Contribution | Role |
+| --- | --- |
+| DFFP Application Matrix | Document-driven evidence extraction, formalization, review and application-specific quality documentation |
+| Retrospective metadata enrichment | Practical application of DFFP-AM to existing published datasets |
+| DQ Ontology Builder | Assisted construction and curation of semantic data-quality knowledge |
+| DQ Ontology | Formal representation of quality concepts and relationships |
+| Standardized quality indicators and spatial uncertainty | Quantitative evidence and spatial variability in uncertainty |
+| PHASE / PhenoPhaseR | Scientific demonstration and integration |
+| FAIR Digital Research Objects | Interoperable packaging, linkage and reuse of research resources |
 
-v3.4.0 introduces a backward-compatible `quantitative_value` object on validation
-metrics and tuning parameters. It stores exact decimals, bounds, nominal level,
-canonical unit code, aggregation, labeled points, and uncertainty components while
-retaining `value_or_summary` as the source-faithful display string. Conservative
-deterministic parsing upgrades legacy values such as `0.900 (0.888–0.920)` without
-inventing interval meaning.
+These are complementary research activities and directions for integration, not a claim that all components already form a single operational service. DFFP-AM provides structured evidence that can support future ontology-based interoperability and quality-aware discovery.
 
-Completeness validation now checks whole target rows after a multi-target results
-table has been selected, in addition to sibling columns within a selected row.
-Repair consolidation can materialize missing atomic cells from deterministic table
-candidates and existing context/support prototypes. Related-resource identifiers now
-record the type of object they identify and their verification status. Evidence fields
-enforce valid page numbers, SHA-256 values, and confidence bounds.
+## Citation, license and acknowledgements
 
-Excel exports contain separate `records`, `quantitative_metrics`,
-`related_resources`, and `semantic_checks` sheets. The manifest includes a concise
-quality summary. Review corrections that alter a metric display value automatically
-refresh its structured representation, and test runs are blocked at publication.
+### Citation
+
+For scientific reproducibility, cite the particular archived release used:
+
+> Hedayat Mahmoudi, M. (2026). *DFFP Application Matrix (Version v1.2.0)* [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.22236818
+
+- [Version-specific DOI](https://doi.org/10.5281/zenodo.22236818)
+- [Concept DOI (all archived versions)](https://doi.org/10.5281/zenodo.19693641)
+- [Public release repository](https://github.com/MahdiHedayatMahmoudi/dffp-application-matrix)
+
+When citing or reporting results, record the implementation, schema, prompt and model versions alongside the software DOI. The original source documents and datasets should also be cited as appropriate.
+
+### License
+
+The software is distributed under the [MIT License](LICENSE). Third-party scientific documents and datasets retain their respective access conditions and licenses.
+
+### Institutional affiliation and funding
+
+Developed at the **Julius Kühn Institute (JKI), Federal Research Centre for Cultivated Plants, Germany**, within **FAIRagro**, a consortium of the German National Research Data Infrastructure (NFDI), Task Area 3, Measure 3.3.
+
+FAIRagro is funded by the German Research Foundation (Deutsche Forschungsgemeinschaft, DFG), project number **501899475**.
+
+- [Julius Kühn Institute](https://www.julius-kuehn.de/en/)
+- [FAIRagro](https://fairagro.net/en/)
+- [FAIRagro Data Quality Services](https://fairagro.net/en/services/data-quality-services/)
+- [FAIRagro GitHub organization](https://github.com/fairagro)
